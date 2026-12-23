@@ -729,7 +729,7 @@ impl eframe::App for App {
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("DeepMind 12 Editor")
+            .with_title("DM12 Editor")
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon/icon.png")).unwrap_or_default())
             .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([900.0, 560.0]),
