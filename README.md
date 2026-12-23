@@ -1,9 +1,27 @@
-# DM12 Editor
+<p align="center">
+  <img src="assets/icon/icon.png" alt="DM12 Editor icon" width="128">
+</p>
+
+<h1 align="center">DM12 Editor</h1>
 
 Version **0.1.0-alpha.1**
 
 An unofficial editor and preset browser for the Behringer DeepMind 12, written in Rust + egui and
 GPU rendered through wgpu. It is not made or endorsed by Behringer.
+
+## Screenshots
+
+**Synth**
+
+![The Synth page: LFOs, oscillators, filter, amplifier, voice settings and envelopes](docs/screenshots/synth.png)
+
+**Modulation**
+
+![The Modulation page: sources wired to destinations on a patch board](docs/screenshots/modulation.png)
+
+**Effect chain**
+
+![The Effects page: four effects drawn in signal order](docs/screenshots/effects.png)
 
 ## Installing
 
