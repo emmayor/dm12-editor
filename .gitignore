@@ -12,3 +12,6 @@
 
 # Icon comparison sheet
 /assets/icon/concepts.png
+
+# Built installers
+/dist/

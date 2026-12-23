@@ -1,9 +1,83 @@
 # DM12 Editor
 
-A DeepMind 12 editor and preset browser in Rust + egui, GPU rendered through wgpu. It covers the
-Behringer app except the Preset Blender.
+Version **0.1.0-alpha.1**
 
-Run `DM12 Editor.exe` with the synth on and connected over USB.
+An unofficial editor and preset browser for the Behringer DeepMind 12, written in Rust + egui and
+GPU rendered through wgpu. It is not made or endorsed by Behringer.
+
+## Installing
+
+Run `DM12-Editor-<version>-setup.exe`. It installs for your user without administrator rights (you
+can choose all users), adds a Start menu entry and an uninstaller, and needs 64-bit Windows 10 or
+later. The installer is not code signed, so Windows SmartScreen may warn about it: **More info**,
+then **Run anyway**.
+
+Then run **DM12 Editor** with the synth on and connected over USB.
+
+## Where your data is
+
+Everything is kept in `%APPDATA%\DM12 Editor` (paste that into Explorer's address bar):
+
+| File | What it holds |
+|---|---|
+| `dm12-editor.json` | A copy of the synth's presets, local banks and favorites |
+| `dm12-prefs.json` | Settings of the app: theme, fonts, MIDI controllers, audio devices |
+
+Updating and uninstalling leave this folder alone. To back it up or move to another PC, copy it.
+Exported `.syx` files go wherever you save them.
+
+Earlier builds kept these files beside the program. A file found there is copied into the data
+folder at start if the folder does not have it yet; the original stays. To carry it over to an
+installed copy, run the new program once from the folder that holds your old files.
+
+## Status
+
+This is an alpha: expect bugs, and keep a backup of your synth's presets.
+
+Still pending:
+
+- **Preset blending**, the Behringer app's Preset Blender, is not implemented yet.
+- **Effect values need testing on the synth.** Delay time in SYNC mode is confirmed. The note
+  lengths for speeds in Hz and for pitch delays are not, and the values shown for other effect
+  parameters have not all been compared with the synth's screen.
+- Also unchecked: how an LFO's Rate fader divides into note lengths with Arp sync on, the depth
+  range drawn around a modulated control, the stereo meter with live audio, and keyboard lighting
+  from ARP-TO-MIDI.
+
+Tested with one DeepMind 12D (the desktop module) on firmware 1.1.2, on Windows 11. The keyboard
+models, DeepMind 12 and 6, are untested.
+
+## Features the Behringer app does not have
+
+Compared with the App Store description of Behringer's app, so a feature it has but does not
+advertise may be listed here.
+
+- **Browse by category.** Filter all 1024 presets by category or bank, combine categories, search by
+  name, sort by slot, name or category, and step through a category from the bar above any page.
+- **Modulation patch board.** Drag sources and destinations onto a board and wire them; wire
+  thickness shows depth. The eight routings are also listed under the board.
+- **Right-click modulation.** Route, set or remove modulation from the control itself, with the
+  routing's color and range drawn on it.
+- **Effect signal chain.** The four effects drawn as faceplates in signal order, swapped by dragging,
+  with the move animated.
+- **Note lengths on time controls.** Set effect times and speeds, and synced LFO rates, as note values.
+- **Chords.** Edit the synth's CHORD memory and poly chord banks from the computer.
+- **On-screen keyboard** with pitch and mod wheels, lighting the notes you play, the synth sends and
+  the chord holds.
+- **Play from other MIDI controllers**, moved to the synth's channel, with an input channel filter.
+- **Audio monitoring** of the synth through Windows audio or ASIO, with a stereo level meter.
+- **Local preset banks** on the computer, and an automatic copy of any preset this program overwrites.
+- **Themes and fonts:** Black, White or Classic, and a font each for titles, interface and readouts.
+- **Help on every control**, shown in the status bar.
+
+## Features shared with the Behringer app
+
+- Editing of the LFOs, oscillators, VCF, VCA/HPF, voice and portamento, and envelopes with curves.
+- Modulation matrix, effects with routing and mode, the 32-step control sequencer, and the
+  arpeggiator with its patterns.
+- Preset library: copy between synth and local banks, import and export `.syx`, favorites, rename,
+  set category, save to any slot.
+- Global settings: channels, keyboard, pedals, poly chain and VCA mode.
 
 ## Pages
 
@@ -11,9 +85,11 @@ Run `DM12 Editor.exe` with the synth on and connected over USB.
 |---|---|
 | Browser | Presets filtered by category or bank (the two buttons above the sidebar), name and favorite, listed by slot, name or category |
 | Synth | LFOs, oscillators, VCF, VCA/HPF, voice and portamento, envelopes with curves |
+| Modulation | The patch board and the eight routings |
 | Effects | Routing, mode, and the four effect slots with their parameters |
 | Sequencer | The 32-step control sequencer |
 | Arpeggiator | Settings, velocity/gate pattern editing, load and save of user patterns |
+| Chords | The CHORD memory and poly chord banks |
 | Manager | Copy presets between synth banks and local banks, import and export `.syx` |
 | Play | Play the synth from other MIDI controllers, and monitor an audio input |
 | Settings | Channels, routing, keyboard, pedals, poly chain, VCA mode |
@@ -25,10 +101,6 @@ Point at any control and the right end of the status bar says what it does.
 
 With an LFO's Arp sync on, its Rate fader steps through note lengths (4 bars to 1/64). The fader's range is assumed to be split equally between them.
 
-## Appearance
-
-**Settings → This app** picks the color theme (Black, White, Classic) and a font each for titles, the interface and readouts. The fonts are built into the program; their files and licenses are in `assets/fonts`.
-
 ## Good to know
 
 - Edits change the synth's edit buffer immediately. Nothing is stored until you press **Save**, confirm **Save To**, or
@@ -38,12 +110,10 @@ With an LFO's Arp sync on, its Rate fader steps through note lengths (4 bars to 
 - If presets do not change on the synth, set USB program change to **RX** or **RX-TX**.
 - The first start reads all 1024 presets (about 45 seconds). Press **Rescan** after saving presets
   from the synth's own panel.
-- Presets, local banks and favorites are kept in `dm12-editor.json` next to the program.
 - Favorites are stored on this computer, separate from the synth's own.
 - In the browser: Ctrl+click combines categories, arrows browse, Enter reloads, Ctrl+F searches,
   Ctrl+D or right-click marks a favorite.
 - On faders: drag to change, Shift+drag for fine steps, double-click for the default.
-- **Themes:** Settings → This app picks Black (the default), White, or Classic.
 - **Right-click a control** that the synth can modulate to route a source to it, set the depth or
   remove the routing. A modulated control is outlined in the routing's color, with bars or arcs for
   its range. Effect parameters the synth can't modulate (delay times, factors, most switches) say so, and
@@ -96,24 +166,26 @@ protocol version 7, and other versions are left alone.
   time, and another program may be unable to use it meanwhile.
 - With Windows audio, if only one input channel is offered, set the recording device to 2 channels
   in the Windows sound settings, or use ASIO.
-- These choices are kept in `dm12-prefs.json`.
+- These choices are remembered between runs.
 
 ## Building
 
 Run `.\build.cmd build --release` (the program is `target\release\dm12-browser.exe`). It needs the
 Visual Studio C++ tools, LLVM in `C:\Program Files\LLVM`, and Steinberg's ASIO SDK in `asio_sdk`
 (from <https://www.steinberg.net/asiosdk>). `.cargo\config.toml` holds these paths, two of them
-absolute, so update it if the project moves. The ASIO SDK has its own licence, proprietary or
+absolute, so update it if the project moves. `.\installer\build-installer.cmd` builds the program
+and then the installer into `dist`; it needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
+The ASIO SDK has its own licence, proprietary or
 GPLv3: read it before sharing the program.
 
 ## Not covered
 
-Device ID, firmware version display, and the synth's screen settings.
+Besides preset blending: the Behringer app's firmware updater and its overview page of every
+parameter, the device ID, the firmware version display and the synth's screen settings. It
+connects over USB or MIDI ports that Windows lists; network MIDI is not handled.
 
 ## Notes on the protocol
 
 Verified on firmware 1.1.2, where it differs from the manual: programs are 245 bytes, the mod
 source and destination numbering is different, the control sequencer has its own clock list, and
 its length is stored as steps minus 2.
-
-Build: `cargo build --release`, then copy `target\release\dm12-browser.exe`.

@@ -2,7 +2,7 @@
 
 use crate::help::Help;
 use crate::browser::category_color;
-use crate::library::{data_dir, LocalBank};
+use crate::library::LocalBank;
 use crate::protocol::{Program, BANKS, CATEGORIES};
 use crate::theme::pal;
 use crate::{bank_letter, slot_label, App, Pending, PROGRAMS};
@@ -286,7 +286,6 @@ impl App {
     fn import(&mut self, side: usize) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("SysEx", &["syx"])
-            .set_directory(data_dir())
             .pick_file()
         else {
             return;
@@ -313,7 +312,6 @@ impl App {
         }
         let Some(path) = rfd::FileDialog::new()
             .add_filter("SysEx", &["syx"])
-            .set_directory(data_dir())
             .set_file_name(format!("{}.syx", bank.name))
             .save_file()
         else {

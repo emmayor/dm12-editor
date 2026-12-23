@@ -91,11 +91,44 @@ pub fn slot_label(slot: usize) -> String {
     format!("{}-{:03}", bank_letter(slot / PROGRAMS), slot % PROGRAMS + 1)
 }
 
-pub fn data_dir() -> PathBuf {
+/// The folder the program is in.
+fn program_dir() -> PathBuf {
     std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| ".".into())
+}
+
+/// Where presets, banks and settings are kept: `%APPDATA%\DM12 Editor`, so that they survive
+/// updates and uninstalling, and the program can sit in a folder it may not write to.
+pub fn data_dir() -> PathBuf {
+    let Some(roaming) = std::env::var_os("APPDATA") else {
+        return program_dir();
+    };
+    let dir = PathBuf::from(roaming).join("DM12 Editor");
+    match std::fs::create_dir_all(&dir) {
+        Ok(()) => dir,
+        Err(_) => program_dir(),
+    }
+}
+
+/// Earlier builds kept their files beside the program. Copies across any that the data folder
+/// does not have yet, leaving the originals where they are.
+pub fn adopt_old_files() {
+    adopt(&program_dir(), &data_dir());
+}
+
+fn adopt(from: &Path, to: &Path) {
+    for name in ["dm12-editor.json", "dm12-prefs.json", "dm12-library.json"] {
+        let (old, new) = (from.join(name), to.join(name));
+        if old.is_file() && !new.exists() {
+            // Through a temporary file, so that half a copy is never taken for the real one.
+            let temp = new.with_extension("json.tmp");
+            if std::fs::copy(&old, &temp).is_ok() {
+                let _ = std::fs::rename(&temp, &new);
+            }
+        }
+    }
 }
 
 /// The order presets are listed in.
@@ -260,6 +293,21 @@ mod tests {
         let both = BTreeSet::from([1, 2]);
         (f.search, f.categories, f.sort) = ("", &both, Sort::Category);
         assert_eq!(lib.filtered(&f).slots, [0, 128, 1]);
+    }
+    #[test]
+    fn adopts_old_files_without_overwriting() {
+        let root = std::env::temp_dir().join(format!("dm12-adopt-{}", std::process::id()));
+        let (from, to) = (root.join("old"), root.join("new"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(from.join("dm12-editor.json"), "old library").unwrap();
+        std::fs::write(from.join("dm12-prefs.json"), "old prefs").unwrap();
+        std::fs::write(to.join("dm12-prefs.json"), "new prefs").unwrap();
+        adopt(&from, &to);
+        assert_eq!(std::fs::read_to_string(to.join("dm12-editor.json")).unwrap(), "old library");
+        assert_eq!(std::fs::read_to_string(to.join("dm12-prefs.json")).unwrap(), "new prefs");
+        assert!(from.join("dm12-editor.json").exists());
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn saves_and_reloads() {

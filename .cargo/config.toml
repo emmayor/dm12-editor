@@ -5,3 +5,6 @@ CPAL_ASIO_DIR = { value = "asio_sdk", relative = true }
 # SDK 2.3.5 includes "host/pc/asiolist.h" from its root, which the asio-sys build does not add.
 CXXFLAGS = "-IF:/Desktop/DM12/asio_sdk"
 BINDGEN_EXTRA_CLANG_ARGS = "-IF:/Desktop/DM12/asio_sdk"
+# The C runtime is built in, so the program runs on a PC without the Visual C++ redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

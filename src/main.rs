@@ -727,6 +727,7 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
+    library::adopt_old_files();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("DM12 Editor")
