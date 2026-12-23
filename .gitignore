@@ -1,0 +1,14 @@
+# Build output
+/target/
+*.exe
+
+# Behringer's app and manual, and Steinberg's ASIO SDK: theirs to distribute
+/asio_sdk/
+*.pdf
+
+# Your own patches, settings and synth dumps
+/dm12-*.json
+/backups/
+
+# Icon comparison sheet
+/assets/icon/concepts.png
