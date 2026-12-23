@@ -206,6 +206,23 @@ fn assemble(partial: &mut Vec<u8>, part: Vec<u8>) -> Option<Vec<u8>> {
     (partial.last() == Some(&0xF7)).then(|| std::mem::take(partial))
 }
 
+/// A port's name without what changes between sessions: ALSA ends it with the client and port
+/// numbers, as in `Keystation:Keystation MIDI 1 24:0`.
+fn stable_name(name: String, alsa: bool) -> String {
+    let numbers = |s: &str| {
+        s.split_once(':').is_some_and(|(a, b)| [a, b].iter().all(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())))
+    };
+    match name.rsplit_once(' ') {
+        Some((head, tail)) if alsa && numbers(tail) => head.to_string(),
+        _ => name,
+    }
+}
+
+/// A controller's name as it is listed and remembered.
+fn controller_name(input: &MidiInput, port: &midir::MidiInputPort) -> Option<String> {
+    input.port_name(port).ok().map(|n| stable_name(n, cfg!(target_os = "linux")))
+}
+
 /// What a channel message means to the keyboard on screen.
 fn performance(message: &[u8], from_synth: bool) -> Option<Event> {
     let [status, a, b] = *message else { return None };
@@ -476,9 +493,10 @@ impl Worker {
         let available: Vec<String> = input
             .ports()
             .iter()
-            .filter_map(|p| input.port_name(p).ok())
-            // The synth's own port would feed back into itself.
-            .filter(|n| !n.to_lowercase().contains("deepmind"))
+            .filter_map(|p| controller_name(&input, p))
+            // The synth's own port would feed back into itself, as would this program's output,
+            // which Linux lists among the inputs.
+            .filter(|n| !n.to_lowercase().contains("deepmind") && !n.starts_with("DM12 Editor"))
             .collect();
         let mut changed = changed || available != self.available;
         self.available = available;
@@ -523,7 +541,7 @@ impl Worker {
         let port = input
             .ports()
             .into_iter()
-            .find(|p| input.port_name(p).is_ok_and(|n| n == name))
+            .find(|p| controller_name(&input, p).is_some_and(|n| n == name))
             .ok_or("it is gone")?;
         let tx = self.midi_tx.clone();
         let name = name.to_string();
@@ -673,6 +691,14 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drops_alsa_port_numbers() {
+        let name = || "Keys:Keys MIDI 1 24:0".to_string();
+        assert_eq!(stable_name(name(), true), "Keys:Keys MIDI 1");
+        assert_eq!(stable_name(name(), false), name());
+        assert_eq!(stable_name("Pad 2".to_string(), true), "Pad 2");
+    }
 
     #[test]
     fn the_channel_filter_passes_any_or_one() {

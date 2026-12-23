@@ -1,5 +1,9 @@
 * text=auto
 *.cmd text eol=crlf
+*.sh text eol=lf
+*.desktop text eol=lf
+*.plist text eol=lf
+*.yml text eol=lf
 *.ttf binary
 *.ico binary
 *.png binary

@@ -731,6 +731,8 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("DM12 Editor")
+            // Ties the window to its launcher and icon on Linux.
+            .with_app_id("dm12-editor")
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon/icon.png")).unwrap_or_default())
             .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([900.0, 560.0]),

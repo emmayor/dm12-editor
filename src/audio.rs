@@ -21,7 +21,17 @@ pub struct Devices {
 
 /// Whether a saved device id belongs to an ASIO driver.
 pub fn is_asio(id: &str) -> bool {
-    id.parse::<DeviceId>().is_ok_and(|id| id.host() == HostId::Asio)
+    id.parse::<DeviceId>().is_ok_and(|id| asio_host(id.host()))
+}
+
+#[cfg(windows)]
+fn asio_host(host: HostId) -> bool {
+    host == HostId::Asio
+}
+
+#[cfg(not(windows))]
+fn asio_host(_: HostId) -> bool {
+    false
 }
 
 fn entry(device: &Device, input: bool) -> Option<DeviceEntry> {
@@ -29,7 +39,7 @@ fn entry(device: &Device, input: bool) -> Option<DeviceEntry> {
     let config = config.ok().filter(|c| c.channels() > 0)?;
     let id = device.id().ok()?;
     let mut name = device.description().ok()?.name().to_string();
-    if id.host() == HostId::Asio {
+    if asio_host(id.host()) {
         name.push_str(" (ASIO)");
     }
     Some(DeviceEntry { id: id.to_string(), name, channels: config.channels() })
@@ -44,11 +54,12 @@ fn add_devices(host: &Host, found: &mut Devices) {
     }
 }
 
-/// Windows devices, then ASIO drivers whose hardware answers. While an ASIO stream is running,
+/// The system's devices, then on Windows the ASIO drivers whose hardware answers. While an ASIO stream is running,
 /// only its own driver can be listed, so stop it first.
 pub fn devices() -> Devices {
     let mut found = Devices::default();
     add_devices(&cpal::default_host(), &mut found);
+    #[cfg(windows)]
     if let Ok(host) = cpal::host_from_id(HostId::Asio) {
         add_devices(&host, &mut found);
     }

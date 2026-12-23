@@ -99,13 +99,27 @@ fn program_dir() -> PathBuf {
         .unwrap_or_else(|| ".".into())
 }
 
-/// Where presets, banks and settings are kept: `%APPDATA%\DM12 Editor`, so that they survive
-/// updates and uninstalling, and the program can sit in a folder it may not write to.
+/// The folder the system gives programs for a user's data. `var` reads an environment variable.
+fn user_data(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let set = |name| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    match os {
+        "windows" => set("APPDATA"),
+        "macos" => set("HOME").map(|home| home.join("Library/Application Support")),
+        // Linux and the like, where XDG says to ignore a relative path.
+        _ => set("XDG_DATA_HOME")
+            .filter(|dir| dir.has_root())
+            .or_else(|| set("HOME").map(|home| home.join(".local/share"))),
+    }
+}
+
+/// Where presets, banks and settings are kept: a `DM12 Editor` folder in the user's data folder,
+/// so that they survive updates and uninstalling, and the program can sit in a folder it may not
+/// write to.
 pub fn data_dir() -> PathBuf {
-    let Some(roaming) = std::env::var_os("APPDATA") else {
+    let Some(base) = user_data(std::env::consts::OS, |name| std::env::var_os(name)) else {
         return program_dir();
     };
-    let dir = PathBuf::from(roaming).join("DM12 Editor");
+    let dir = base.join("DM12 Editor");
     match std::fs::create_dir_all(&dir) {
         Ok(()) => dir,
         Err(_) => program_dir(),
@@ -308,6 +322,19 @@ mod tests {
         assert_eq!(std::fs::read_to_string(to.join("dm12-prefs.json")).unwrap(), "new prefs");
         assert!(from.join("dm12-editor.json").exists());
         std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn finds_each_system_s_data_folder() {
+        let var = |name: &str| match name {
+            "APPDATA" => Some("/roaming".into()),
+            "HOME" => Some("/home/me".into()),
+            "XDG_DATA_HOME" => Some("relative".into()),
+            _ => None,
+        };
+        assert_eq!(user_data("windows", var), Some("/roaming".into()));
+        assert_eq!(user_data("macos", var), Some(Path::new("/home/me").join("Library/Application Support")));
+        assert_eq!(user_data("linux", var), Some(Path::new("/home/me").join(".local/share")));
+        assert_eq!(user_data("linux", |_| None), None);
     }
     #[test]
     fn saves_and_reloads() {

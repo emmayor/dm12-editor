@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DM12 Editor
+Comment=Editor and preset browser for the DeepMind 12
+Exec=dm12-editor
+Icon=dm12-editor
+Categories=AudioVideo;Audio;Midi;
+Terminal=false
