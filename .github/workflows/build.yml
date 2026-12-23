@@ -5,7 +5,6 @@ name: Build
 on:
   workflow_dispatch:
   push:
-    branches: [port-mac-linux]
     tags: ["v*"]
 
 permissions:

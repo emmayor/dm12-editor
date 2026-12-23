@@ -25,23 +25,47 @@ GPU rendered through wgpu. It is not made or endorsed by Behringer.
 
 ## Installing
 
+### Windows
+
 Run `DM12-Editor-<version>-setup.exe`. It installs for your user without administrator rights (you
 can choose all users), adds a Start menu entry and an uninstaller, and needs 64-bit Windows 10 or
 later. The installer is not code signed, so Windows SmartScreen may warn about it: **More info**,
 then **Run anyway**.
 
+### macOS (untested)
+
+For Apple and Intel Macs with macOS 11 or later. Unzip `DM12-Editor-<version>-macos.zip` and drag
+**DM12 Editor** to Applications. It is not signed with an Apple developer account, so macOS blocks
+it the first time: try to open it, then allow it under **System Settings → Privacy & Security**.
+macOS asks for microphone access when you turn on audio monitoring.
+
+### Linux (untested)
+
+For 64-bit x86, built on Ubuntu 22.04. Unpack `DM12-Editor-<version>-linux-x86_64.tar.gz` and run
+`./install.sh` in the unpacked folder to install for your user (`./install.sh --remove` takes it
+away), or run `./dm12-editor` from there.
+
 Then run **DM12 Editor** with the synth on and connected over USB.
 
 ## Where your data is
 
-Everything is kept in `%APPDATA%\DM12 Editor` (paste that into Explorer's address bar):
+Everything is kept in one folder:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\DM12 Editor` (paste that into Explorer's address bar) |
+| macOS | `~/Library/Application Support/DM12 Editor` |
+| Linux | `~/.local/share/DM12 Editor`, or under `$XDG_DATA_HOME` if set |
+
+In it:
 
 | File | What it holds |
 |---|---|
 | `dm12-editor.json` | A copy of the synth's presets, local banks and favorites |
 | `dm12-prefs.json` | Settings of the app: theme, fonts, MIDI controllers, audio devices |
 
-Updating and uninstalling leave this folder alone. To back it up or move to another PC, copy it.
+Updating and uninstalling leave this folder alone. To back it up or move to another computer, copy
+it.
 Exported `.syx` files go wherever you save them.
 
 Earlier builds kept these files beside the program. A file found there is copied into the data
@@ -65,6 +89,9 @@ Still pending:
 Tested with one DeepMind 12D (the desktop module) on firmware 1.1.2, on Windows 11. The keyboard
 models, DeepMind 12 and 6, are untested.
 
+The Mac and Linux builds pass the automated tests but **have not been run with a synth**, or their
+windows tried on a real machine. Reports are welcome.
+
 ## Features the Behringer app does not have
 
 Compared with the App Store description of Behringer's app, so a feature it has but does not
@@ -83,7 +110,7 @@ advertise may be listed here.
 - **On-screen keyboard** with pitch and mod wheels, lighting the notes you play, the synth sends and
   the chord holds.
 - **Play from other MIDI controllers**, moved to the synth's channel, with an input channel filter.
-- **Audio monitoring** of the synth through Windows audio or ASIO, with a stereo level meter.
+- **Audio monitoring** of the synth through the system's audio or, on Windows, ASIO, with a stereo level meter.
 - **Local preset banks** on the computer, and an automatic copy of any preset this program overwrites.
 - **Themes and fonts:** Black, White or Classic, and a font each for titles, interface and readouts.
 - **Help on every control**, shown in the status bar.
@@ -179,7 +206,7 @@ protocol version 7, and other versions are left alone.
 - A controller in use by another program may not open.
 - For audio, choose the input the synth is plugged into, an output, the two input channels, and tick
   **Monitor**.
-- Devices marked **(ASIO)** use the manufacturer's driver: all its input channels and lower delay.
+- On Windows, devices marked **(ASIO)** use the manufacturer's driver: all its input channels and lower delay.
   For the lowest delay pick the same driver as input and output. Only one ASIO driver can run at a
   time, and another program may be unable to use it meanwhile.
 - With Windows audio, if only one input channel is offered, set the recording device to 2 channels
@@ -188,19 +215,28 @@ protocol version 7, and other versions are left alone.
 
 ## Building
 
+### Windows
+
 Run `.\build.cmd build --release` (the program is `target\release\dm12-browser.exe`). It needs the
 Visual Studio C++ tools, LLVM in `C:\Program Files\LLVM`, and Steinberg's ASIO SDK in `asio_sdk`
-(from <https://www.steinberg.net/asiosdk>). `.cargo\config.toml` holds these paths, two of them
-absolute, so update it if the project moves. `.\installer\build-installer.cmd` builds the program
-and then the installer into `dist`; it needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
-The ASIO SDK has its own licence, proprietary or
-GPLv3: read it before sharing the program.
+(from <https://www.steinberg.net/asiosdk>); `build.cmd` sets these paths.
+`.\installer\build-installer.cmd` builds the program and then the installer into `dist`; it needs
+Inno Setup 6 (`winget install JRSoftware.InnoSetup`). The ASIO SDK has its own licence, proprietary
+or GPLv3: read it before sharing the program.
 
+### macOS and Linux
+
+The **Build** workflow on GitHub Actions tests and packages both. Run it from the Actions tab; it
+also runs for `v*` tags, and the packages are attached to the run.
+
+To build by hand, install Rust, then run `sh packaging/macos/package.sh` on a Mac, or on Linux
+`cargo build --release` and `sh packaging/linux/package.sh`. Linux needs the ALSA, udev, Wayland,
+xkbcommon and XCB development packages listed in `.github/workflows/build.yml`.
 ## Not covered
 
 Besides preset blending: the Behringer app's firmware updater and its overview page of every
 parameter, the device ID, the firmware version display and the synth's screen settings. It
-connects over USB or MIDI ports that Windows lists; network MIDI is not handled.
+connects over USB or MIDI ports that the system lists; network MIDI is not handled.
 
 ## Notes on the protocol
 
