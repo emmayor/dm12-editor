@@ -4,7 +4,7 @@
 
 <h1 align="center">DM12 Editor</h1>
 
-Version **0.1.0-alpha.1**
+Version **0.1.0-alpha.2**
 
 An unofficial editor and preset browser for the Behringer DeepMind 12, written in Rust + egui and
 GPU rendered through wgpu. It is not made or endorsed by Behringer.
@@ -24,6 +24,9 @@ GPU rendered through wgpu. It is not made or endorsed by Behringer.
 ![The Effects page: four effects drawn in signal order](docs/screenshots/effects.png)
 
 ## Installing
+
+Downloads are on the [releases page](https://github.com/emmayor/dm12-editor/releases). 0.1.0-alpha.2
+has a Windows installer only; the latest Mac and Linux packages are in 0.1.0-alpha.1.
 
 ### Windows
 
@@ -173,7 +176,7 @@ With an LFO's Arp sync on, its Rate fader steps through note lengths (4 bars to 
   time (or speed) and note lengths from 4 bars to 1/64. Tick **Notes and time on one knob** to
   have both on the knob, as on the synth.
 - **Synth:** each LFO's **Phase** can be Poly, Mono (one LFO for all voices)
-  or Spread; the Phase fader sets the spread.
+  or Spread; the Phase fader shows and sets the spread in degrees, and is disabled for Poly and Mono.
 - **Effects:** *Signal chain* draws the four slots in signal order as faceplates; drag knobs and
   faders up or down, and swap two effects by dragging one by its
   six-dot handle onto the other, or with the arrows, which point to its neighbors on screen

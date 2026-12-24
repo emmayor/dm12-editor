@@ -9,6 +9,14 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Str
 
 /// Padding a card puts around its content, both sides together.
 const CARD_PAD: f32 = 20.0;
+/// The size parameters are named in.
+const LABEL_SIZE: f32 = 11.5;
+/// Parameter buttons are all this wide, so that rows of them line up in columns. It is the most
+/// that lets three share the narrowest boxes.
+const BUTTON_WIDTH: f32 = 66.0;
+/// The usual width of a drop-down list.
+pub const LIST_WIDTH: f32 = 104.0;
+const LIST_HEIGHT: f32 = 20.0;
 const FADER_SIZE: egui::Vec2 = egui::Vec2::new(44.0, 138.0);
 /// The settings with a fader of their own on the front panel: both LFOs' rate and delay, the
 /// oscillator and noise faders, the filter, VCA level, high pass and unison detune.
@@ -41,6 +49,9 @@ pub enum Show {
     Center(u8),
     /// A tempo-synced LFO rate: the fader steps through `fx::NOTES`.
     Notes,
+    /// An LFO's phase: the spread between voices in degrees, or Poly or Mono, when the fader
+    /// is disabled.
+    Degrees,
 }
 
 /// The note length a synced LFO rate stands for, taking the range to be shared equally. The
@@ -64,13 +75,21 @@ impl Show {
             Show::Raw => v.to_string(),
             Show::Center(c) => format!("{:+}", v as i16 - c as i16),
             Show::Notes => NOTES[note_step(v)].to_string(),
+            Show::Degrees => match v {
+                0 => "Poly".into(),
+                1 => "Mono".into(),
+                _ => format!("{}\u{b0}", v - 1),
+            },
         }
     }
 }
 
 /// Vertical fader. Drag to change (Shift for fine), double-click for the default value.
 pub fn fader(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, range: (u8, u8), show: Show) {
-    let (rect, response) = ui.allocate_exact_size(FADER_SIZE, Sense::click_and_drag());
+    let disabled = matches!(show, Show::Degrees) && ed.get(offset) < 2;
+    // A disabled fader still takes the click that opens its modulation menu.
+    let sense = if disabled { Sense::click() } else { Sense::click_and_drag() };
+    let (rect, response) = ui.allocate_exact_size(FADER_SIZE, sense);
     let response = response.about(offset);
     let (min, max) = (range.0 as f32, range.1 as f32);
     let track = Rect::from_min_max(
@@ -97,7 +116,7 @@ pub fn fader(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, range: (u8, u
             _ => ed.set(offset, new),
         }
     }
-    if response.double_clicked() {
+    if response.double_clicked() && !disabled {
         ed.set(offset, Program::init().get(offset).clamp(range.0, range.1));
     }
 
@@ -115,7 +134,9 @@ pub fn fader(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, range: (u8, u
         painter.rect_filled(rect.expand2(egui::vec2(0.0, 3.0)), 6.0, pal().plate);
     }
     painter.rect_filled(track, 3.0, if physical { pal().plate_track } else { pal().track });
-    painter.rect_filled(Rect::from_min_max(Pos2::new(track.left(), y), track.max), 3.0, pal().accent.gamma_multiply(0.55));
+    if !disabled {
+        painter.rect_filled(Rect::from_min_max(Pos2::new(track.left(), y), track.max), 3.0, pal().accent.gamma_multiply(0.55));
+    }
     if let Show::Notes = show {
         for step in 0..NOTES.len() {
             let at = track.bottom() - step as f32 / (NOTES.len() - 1) as f32 * track.height();
@@ -124,20 +145,21 @@ pub fn fader(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, range: (u8, u
     }
     let knob = Rect::from_center_size(Pos2::new(track.center().x, y), egui::vec2(24.0, 9.0));
     let hot = response.hovered() || response.dragged();
-    painter.rect_filled(knob, 2.0, if hot { pal().knob_hot } else { pal().knob });
+    let knob_ink = if disabled { pal().dim } else if hot { pal().knob_hot } else { pal().knob };
+    painter.rect_filled(knob, 2.0, knob_ink);
     painter.text(
         Pos2::new(rect.center().x, rect.bottom() - 16.0),
         Align2::CENTER_BOTTOM,
         show.text(value),
         FontId::monospace(11.0),
-        pal().text,
+        if disabled { pal().weak.gamma_multiply(0.6) } else { pal().text },
     );
     painter.text(
         Pos2::new(rect.center().x, rect.bottom()),
         Align2::CENTER_BOTTOM,
         label,
-        FontId::proportional(11.5),
-        pal().weak,
+        FontId::proportional(LABEL_SIZE),
+        if disabled { pal().weak.gamma_multiply(0.6) } else { pal().weak },
     );
     if !routes.is_empty() {
         modulate::border(painter, rect.expand2(egui::vec2(0.0, 3.0)), &routes);
@@ -147,20 +169,52 @@ pub fn fader(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, range: (u8, u
 
 /// Drop-down list for a byte whose value is an index into `names`.
 pub fn choice(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, names: &[&str]) {
+    drop_down(ui, ed, offset, label, names, None);
+}
+
+/// A `choice` which stays the given width whatever it says.
+pub fn fixed_choice(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, names: &[&str], width: f32) {
+    drop_down(ui, ed, offset, label, names, Some(width));
+}
+
+fn drop_down(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, names: &[&str], fixed: Option<f32>) {
     let mut value = ed.get(offset);
     ui.horizontal(|ui| {
-        ui.add_sized([60.0, 18.0], egui::Label::new(egui::RichText::new(label).small().weak()));
-        egui::ComboBox::from_id_salt(("choice", offset))
-            .width(104.0)
-            .height(420.0)
-            .selected_text(names.get(value as usize).copied().unwrap_or("?"))
-            .show_ui(ui, |ui| {
+        ui.add_sized([60.0, 18.0], egui::Label::new(egui::RichText::new(label).small().weak()).truncate());
+        let mut show = |ui: &mut Ui| {
+            let mut list = egui::ComboBox::from_id_salt(("choice", offset))
+                .width(fixed.unwrap_or(LIST_WIDTH))
+                .height(420.0)
+                .selected_text(names.get(value as usize).copied().unwrap_or("?"));
+            if fixed.is_some() {
+                list = list.truncate();
+            }
+            list.show_ui(ui, |ui| {
                 for (i, name) in names.iter().enumerate() {
                     ui.selectable_value(&mut value, i as u8, *name);
                 }
             }).response.help(crate::help::parameter(offset).unwrap_or(label));
+        };
+        match fixed {
+            // The list cuts its text to the room it has, not to its own width, so the room is
+            // that.
+            Some(width) => {
+                ui.allocate_ui_with_layout(egui::vec2(width, LIST_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_max_width(width);
+                    show(ui);
+                });
+            }
+            None => show(ui),
+        }
     });
     ed.set(offset, value);
+}
+
+/// The buttons of parameters.
+pub fn button(on: bool, text: &str) -> egui::Button<'_> {
+    egui::Button::selectable(on, text)
+        .frame_when_inactive(true)
+        .min_size(egui::vec2(BUTTON_WIDTH, 0.0))
 }
 
 /// A row of buttons for a byte with a few named values, listed in the order they are shown.
@@ -168,8 +222,7 @@ pub fn buttons(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, choices: &[
     ui.horizontal(|ui| {
         ui.add_sized([60.0, 18.0], egui::Label::new(egui::RichText::new(label).small().weak()));
         for &(value, name) in choices {
-            let button = egui::Button::selectable(ed.get(offset) == value, name).frame_when_inactive(true);
-            if ui.add(button).about(offset).clicked() {
+            if ui.add(button(ed.get(offset) == value, name)).about(offset).clicked() {
                 ed.set(offset, value);
             }
         }
@@ -179,7 +232,7 @@ pub fn buttons(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str, choices: &[
 /// Lit button for an on/off byte.
 pub fn toggle(ui: &mut Ui, ed: &mut Ed, offset: usize, label: &str) {
     let mut on = ed.get(offset) != 0;
-    if ui.add(egui::Button::selectable(on, label).frame_when_inactive(true)).about(offset).clicked() {
+    if ui.add(button(on, label)).about(offset).clicked() {
         on = !on;
         ed.set(offset, on as u8);
     }
@@ -377,10 +430,9 @@ pub fn shape_slider(ui: &mut Ui, ed: &mut Ed, offset: usize, names: &[&str]) {
 /// Lit button showing a waveform, for an oscillator's on/off byte.
 pub fn wave_toggle(ui: &mut Ui, ed: &mut Ed, offset: usize, shape: u8, name: &str) {
     let on = ed.get(offset) != 0;
-    let button = egui::Button::selectable(on, "").frame_when_inactive(true).min_size(egui::vec2(42.0, 22.0));
-    let response = ui.add(button);
+    let response = ui.add(button(on, "").min_size(egui::vec2(BUTTON_WIDTH, 22.0)));
     let ink = if on { ui.visuals().selection.stroke.color } else { pal().text };
-    let icon = response.rect.shrink2(egui::vec2(10.0, 6.0));
+    let icon = Rect::from_center_size(response.rect.center(), egui::vec2(22.0, 10.0));
     match shape {
         // A sawtooth and a pulse, two cycles of each.
         3 | 2 => {

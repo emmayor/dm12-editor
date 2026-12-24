@@ -68,7 +68,7 @@ pub struct Fonts {
 
 impl Default for Fonts {
     fn default() -> Self {
-        Self { title: UBUNTU.into(), interface: UBUNTU.into(), readout: HACK.into() }
+        Self { title: "Inter".into(), interface: "Barlow".into(), readout: HACK.into() }
     }
 }
 

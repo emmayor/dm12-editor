@@ -131,6 +131,18 @@ struct Board {
     /// The preset this arrangement belongs to.
     preset: (Option<usize>, String),
     blocks: BTreeMap<End, egui::Vec2>,
+    /// The ends that were wired when the page was last drawn. One that has lost its wires since
+    /// was rerouted elsewhere, on the synth for instance, and its block goes with them.
+    wired: BTreeSet<End>,
+}
+
+/// The sources and destinations that routings use.
+fn ends_of(routings: &[Routing]) -> BTreeSet<End> {
+    routings
+        .iter()
+        .flat_map(|r| [(r.source != 0).then_some(End::Source(r.source)), (r.destination != 0).then_some(End::Destination(r.destination))])
+        .flatten()
+        .collect()
 }
 
 /// Sources in a column on the left and destinations on the right, ordered so that the wires
@@ -185,20 +197,23 @@ fn free_spot(blocks: &BTreeMap<End, egui::Vec2>, end: End) -> egui::Vec2 {
         .unwrap_or(egui::vec2(x, 0.5))
 }
 
-/// Blocks on the board have every routing's ends, and a new preset starts tidy.
+/// Blocks on the board have every routing's ends, and a new preset starts tidy. Blocks whose
+/// wires were taken away from outside the page are removed; ones unwired here stay.
 fn sync(board: &mut Board, preset: (Option<usize>, String), routings: &[Routing]) {
     if board.preset != preset {
-        *board = Board { preset, blocks: auto_layout(routings) };
+        *board = Board { preset, blocks: auto_layout(routings), wired: BTreeSet::new() };
     }
-    for r in routings {
-        let ends = [(r.source != 0).then_some(End::Source(r.source)), (r.destination != 0).then_some(End::Destination(r.destination))];
-        for end in ends.into_iter().flatten() {
-            if !board.blocks.contains_key(&end) {
-                let at = free_spot(&board.blocks, end);
-                board.blocks.insert(end, at);
-            }
+    let wired = ends_of(routings);
+    for end in board.wired.difference(&wired) {
+        board.blocks.remove(end);
+    }
+    for &end in &wired {
+        if !board.blocks.contains_key(&end) {
+            let at = free_spot(&board.blocks, end);
+            board.blocks.insert(end, at);
         }
     }
+    board.wired = wired;
 }
 
 fn block_rect(canvas: Rect, at: egui::Vec2) -> Rect {
@@ -633,6 +648,7 @@ pub fn show(ui: &mut Ui, ed: &mut Ed, preset: Option<usize>) {
         // Matches no preset, so the first one gets laid out.
         preset: (Some(usize::MAX), String::new()),
         blocks: BTreeMap::new(),
+        wired: BTreeSet::new(),
     });
     sync(&mut board, (preset, ed.p.name()), &routings);
 
@@ -747,6 +763,8 @@ pub fn show(ui: &mut Ui, ed: &mut Ed, preset: Option<usize>) {
 
     dragging(ui, ed, &mut board, &rects, canvas, inside);
     matrix(ui, list, ed);
+    // Including what was changed just now, so that unwiring here leaves the blocks.
+    board.wired = ends_of(&used(ed));
     ui.data_mut(|d| {
         d.insert_temp(groups_id, open);
         d.insert_temp(board_id, board);
@@ -907,6 +925,25 @@ mod tests {
                 assert!(a == b || (at.x - other.x).abs() > 0.5 || (at.y - other.y).abs() > 0.1);
             }
         }
+    }
+
+    #[test]
+    fn rerouting_on_the_synth_leaves_no_unused_blocks() {
+        let mut window = Window { ctx: egui::Context::default(), program: Program::init() };
+        let set = |window: &mut Window, source, destination| {
+            window.program.set(P::MOD_MATRIX, source);
+            window.program.set(P::MOD_MATRIX + 1, destination);
+            window.frame(Vec::new());
+            window.frame(Vec::new());
+        };
+        let shown = |window: &Window, end| window.ctx.read_response(node_id(end)).is_some();
+        set(&mut window, 6, 17);
+        set(&mut window, 2, 17);
+        assert!(shown(&window, End::Source(2)) && !shown(&window, End::Source(6)));
+        set(&mut window, 2, 18);
+        assert!(shown(&window, End::Destination(18)) && !shown(&window, End::Destination(17)));
+        set(&mut window, 0, 0);
+        assert!(!shown(&window, End::Source(2)) && !shown(&window, End::Destination(18)));
     }
 
     struct Window {

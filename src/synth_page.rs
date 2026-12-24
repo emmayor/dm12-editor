@@ -5,10 +5,16 @@ use crate::modulate;
 use crate::params::{self, P};
 use crate::settings::VCA_MODE;
 use crate::theme::pal;
-use crate::widgets::{buttons, card, centered, choice, dots, envelope, fader, lfo_graph, row, row_min, shape_slider, toggle, wave_toggle, Ed, Lfo, Show};
+use crate::widgets::{button, buttons, card, centered, dots, envelope, fader, lfo_graph, row, row_min, shape_slider, fixed_choice, LIST_WIDTH, toggle, wave_toggle, Ed, Lfo, Show};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Ui};
 
 const FULL: (u8, u8) = (0, 255);
+/// Between buttons in the narrow boxes.
+const BUTTON_GAP: f32 = 4.0;
+/// The values of an LFO's phase that are a spread.
+const SPREAD: (u8, u8) = (2, 255);
+/// Wide enough for the longest of the voice settings, within their box.
+const VOICE_LIST_WIDTH: f32 = 144.0;
 const GAP: f32 = 8.0;
 // Content widths of the boxes.
 const LFO_WIDTH: f32 = 220.0;
@@ -16,7 +22,7 @@ const OSC1_WIDTH: f32 = 212.0;
 const OSC2_WIDTH: f32 = 344.0;
 const VCF_WIDTH: f32 = 444.0;
 const VCA_WIDTH: f32 = 244.0;
-const VOICE_WIDTH: f32 = 320.0;
+const VOICE_WIDTH: f32 = 340.0;
 const ENV_WIDTH: f32 = 300.0;
 
 /// A window wide enough gets two rows, the sound's path above and its shaping below.
@@ -82,30 +88,29 @@ fn lfo(ui: &mut Ui, rect: Rect, ed: &mut Ed, title: &str, base: usize) {
         lfo_graph(ui, lfo, params::LFO_SHAPES.get(lfo.shape as usize).unwrap_or(&"?"));
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            shape_slider(ui, ed, base + 2, &params::LFO_SHAPES);
             let rate = if ed.get(base + 4) != 0 { Show::Notes } else { Show::Raw };
             fader(ui, ed, base, "Rate", FULL, rate);
             fader(ui, ed, base + 1, "Delay", FULL, Show::Raw);
+            shape_slider(ui, ed, base + 2, &params::LFO_SHAPES);
             fader(ui, ed, base + 6, "Slew", FULL, Show::Raw);
-            fader(ui, ed, base + 5, "Phase", FULL, Show::Raw);
+            fader(ui, ed, base + 5, "Phase", SPREAD, Show::Degrees);
         });
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = BUTTON_GAP;
             toggle(ui, ed, base + 3, "Key sync");
             toggle(ui, ed, base + 4, "Arp sync");
         });
         // 0 is Poly and 1 is Mono; everything above spreads the voices' phases.
         let phase = ed.get(base + 5);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Phase").small().weak());
-            let pick = |on: bool, text: String| egui::Button::selectable(on, text).frame_when_inactive(true);
-            if ui.add(pick(phase == 0, "Poly".into())).help("Poly: each voice has its own LFO.").clicked() {
+            ui.spacing_mut().item_spacing.x = BUTTON_GAP;
+            if ui.add(button(phase == 0, "Poly")).help("Poly: each voice has its own LFO.").clicked() {
                 ed.set(base + 5, 0);
             }
-            if ui.add(pick(phase == 1, "Mono".into())).help("Mono: all voices share one LFO.").clicked() {
+            if ui.add(button(phase == 1, "Mono")).help("Mono: all voices share one LFO.").clicked() {
                 ed.set(base + 5, 1);
             }
-            let spread = if phase > 1 { format!("Spread {}\u{b0}", phase - 1) } else { "Spread".into() };
-            if ui.add(pick(phase > 1, spread)).help("Spread: each voice's LFO starts a little later than the last.").clicked() && phase <= 1 {
+            if ui.add(button(phase > 1, "Spread")).help("Spread: each voice's LFO starts a little later than the last.").clicked() && phase <= 1 {
                 ed.set(base + 5, 91);
             }
         });
@@ -125,13 +130,14 @@ fn osc1(ui: &mut Ui, rect: Rect, ed: &mut Ed) {
             ui.spacing_mut().item_spacing.x = 4.0;
             dots(ui, ed, 14, &params::RANGES);
             ui.vertical(|ui| {
-                choice(ui, ed, 22, "P.mod src", &params::PITCH_SOURCES);
-                choice(ui, ed, 16, "PWM src", &params::PWM_SOURCES);
-                choice(ui, ed, 38, "P.mod to", &params::PITCH_MOD_MODE);
+                fixed_choice(ui, ed, 22, "P.mod src", &params::PITCH_SOURCES, LIST_WIDTH);
+                fixed_choice(ui, ed, 16, "PWM src", &params::PWM_SOURCES, LIST_WIDTH);
+                fixed_choice(ui, ed, 38, "P.mod to", &params::PITCH_MOD_MODE, LIST_WIDTH);
             });
         });
         ui.add_space(4.0);
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = BUTTON_GAP;
             wave_toggle(ui, ed, 19, 3, "Saw");
             wave_toggle(ui, ed, 18, 2, "Square");
             toggle(ui, ed, 20, "Sync");
@@ -146,16 +152,16 @@ fn osc2(ui: &mut Ui, rect: Rect, ed: &mut Ed) {
             fader(ui, ed, 26, "Level", FULL, Show::Raw);
             fader(ui, ed, 28, "T.mod", FULL, Show::Raw);
             fader(ui, ed, 29, "P.mod", FULL, Show::Raw);
+            fader(ui, ed, 33, "Noise", FULL, Show::Raw);
             fader(ui, ed, 30, "AT>Mod", FULL, Show::Raw);
             fader(ui, ed, 31, "MW>Mod", FULL, Show::Raw);
-            fader(ui, ed, 33, "Noise", FULL, Show::Raw);
         });
         ui.add_space(4.0);
         ui.horizontal_top(|ui| {
             dots(ui, ed, 15, &params::RANGES);
             ui.vertical(|ui| {
-                choice(ui, ed, 32, "P.mod src", &params::PITCH_SOURCES);
-                choice(ui, ed, 17, "T.mod src", &params::PWM_SOURCES);
+                fixed_choice(ui, ed, 32, "P.mod src", &params::PITCH_SOURCES, LIST_WIDTH);
+                fixed_choice(ui, ed, 17, "T.mod src", &params::PWM_SOURCES, LIST_WIDTH);
             });
         });
     });
@@ -184,18 +190,19 @@ fn vca(ui: &mut Ui, rect: Rect, ed: &mut Ed, mode: &mut Option<u8>) {
     card(ui, rect, "VCA / HPF", VCA_WIDTH, |ui| {
         ui.horizontal(|ui| {
             fader(ui, ed, 80, "Level", FULL, Show::Raw);
+            fader(ui, ed, 40, "HPF", FULL, Show::Raw);
             fader(ui, ed, 81, "Env", FULL, Show::Raw);
             fader(ui, ed, 82, "Vel", FULL, Show::Raw);
             fader(ui, ed, 83, "Pan", FULL, Show::Center(128));
-            fader(ui, ed, 40, "HPF", FULL, Show::Raw);
         });
         toggle(ui, ed, 52, "Bass boost");
         if let Some(mode) = mode {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("VCA mode").small().weak());
                 for (i, name) in VCA_MODE.iter().enumerate() {
-                    ui.selectable_value(mode, i as u8, *name).help(crate::help::global(47))
-;
+                    if ui.add(button(*mode == i as u8, name)).help(crate::help::global(47)).clicked() {
+                        *mode = i as u8;
+                    }
                 }
             });
         }
@@ -205,8 +212,8 @@ fn vca(ui: &mut Ui, rect: Rect, ed: &mut Ed, mode: &mut Option<u8>) {
 fn voice(ui: &mut Ui, rect: Rect, ed: &mut Ed) {
     card(ui, rect, "VOICE / PORTAMENTO", VOICE_WIDTH, |ui| {
         ui.horizontal(|ui| {
-            fader(ui, ed, 34, "Porta", FULL, Show::Raw);
             fader(ui, ed, 87, "Detune", FULL, Show::Raw);
+            fader(ui, ed, 34, "Porta", FULL, Show::Raw);
             fader(ui, ed, 91, "Osc bal", FULL, Show::Center(128));
             fader(ui, ed, 88, "Drift", FULL, Show::Raw);
             fader(ui, ed, 89, "P.drift", FULL, Show::Raw);
@@ -214,10 +221,10 @@ fn voice(ui: &mut Ui, rect: Rect, ed: &mut Ed) {
         });
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                choice(ui, ed, 35, "Porta", &params::PORTA_MODES);
-                choice(ui, ed, 85, "Polyphony", &params::POLYPHONY);
-                choice(ui, ed, 84, "Priority", &params::PRIORITY);
-                choice(ui, ed, 86, "Trigger", &params::TRIGGER_MODES);
+                fixed_choice(ui, ed, 35, "Porta", &params::PORTA_MODES, VOICE_LIST_WIDTH);
+                fixed_choice(ui, ed, 85, "Polyphony", &params::POLYPHONY, VOICE_LIST_WIDTH);
+                fixed_choice(ui, ed, 84, "Priority", &params::PRIORITY, VOICE_LIST_WIDTH);
+                fixed_choice(ui, ed, 86, "Trigger", &params::TRIGGER_MODES, VOICE_LIST_WIDTH);
             });
             ui.vertical(|ui| {
                 signed(ui, ed, 36, "Bend up");
@@ -253,7 +260,7 @@ fn env(ui: &mut Ui, rect: Rect, ed: &mut Ed, title: &str, adsr: usize, trigger: 
         });
         egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 0)).show(ui, |ui| {
             stages(ui, ed, curves, "Curve", "Shape of each stage; 128 is a straight line");
-        });        choice(ui, ed, trigger, "Trigger", &params::ENV_TRIGGERS);
+        });        fixed_choice(ui, ed, trigger, "Trigger", &params::ENV_TRIGGERS, LIST_WIDTH);
     });
 }
 
