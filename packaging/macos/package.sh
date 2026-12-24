@@ -16,6 +16,7 @@ lipo -create -output "$app/Contents/MacOS/dm12-editor" \
     target/x86_64-apple-darwin/release/dm12-browser
 sed "s/VERSION/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 cp assets/fonts/*-OFL.txt "$app/Contents/Resources/font-licenses/"
+cp LICENSE "$app/Contents/Resources/"
 
 icons=dist/icon.iconset
 mkdir -p "$icons"

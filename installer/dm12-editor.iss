@@ -32,6 +32,7 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Files]
 Source: "..\target\release\dm12-browser.exe"; DestDir: "{app}"; DestName: "DM12 Editor.exe"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\assets\fonts\*-OFL.txt"; DestDir: "{app}\font-licenses"; Flags: ignoreversion
 
 [Icons]

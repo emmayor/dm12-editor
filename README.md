@@ -246,3 +246,11 @@ connects over USB or MIDI ports that the system lists; network MIDI is not handl
 Verified on firmware 1.1.2, where it differs from the manual: programs are 245 bytes, the mod
 source and destination numbering is different, the control sequencer has its own clock list, and
 its length is stored as steps minus 2.
+
+## Licence
+
+Copyright (C) 2026 Emmanuel Mayor. DM12 Editor is free software under the GNU General Public License,
+version 3: you may use, change and share it under the terms in [LICENSE](LICENSE). It comes with no
+warranty. The bundled fonts keep their own licences (`assets/fonts`).
+
+Not made or endorsed by Behringer. ASIO is a trademark of Steinberg Media Technologies GmbH.
