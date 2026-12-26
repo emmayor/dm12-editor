@@ -2,15 +2,15 @@
 
 use crate::help::Help;
 use crate::modulate;
-use crate::fx::{Param, EFFECTS};
+use crate::fx::{Param, EFFECTS, TYPES};
 use crate::fx_rack::{self, Routing};
 use crate::theme::pal;
 use crate::params::{self, P};
-use crate::widgets::{centered, choice, group, Ed};
+use crate::widgets::{button, centered, choice, group, Ed};
 use eframe::egui::{self, Align2, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 
 /// Returns two slots to exchange, if asked for.
-pub fn show(ui: &mut Ui, ed: &mut Ed, list: &mut bool, one_knob: &mut bool) -> Option<(usize, usize)> {
+pub fn show(ui: &mut Ui, ed: &mut Ed, list: &mut bool, one_knob: &mut bool, by_type: &mut bool) -> Option<(usize, usize)> {
     let mut swap = None;
     ui.horizontal(|ui| {
         ui.selectable_value(list, false, "Signal chain").help("The effects drawn in the order the sound passes through them.");
@@ -22,7 +22,10 @@ pub fn show(ui: &mut Ui, ed: &mut Ed, list: &mut bool, one_knob: &mut bool) -> O
         ui.checkbox(one_knob, "Notes and time on one knob")
             .help("As on the synth, note lengths and times share one control. Unticked, SYNC buttons switch between them.");
     });
-    ui.data_mut(|d| d.insert_temp(one_knob_id(), *one_knob));
+    ui.data_mut(|d| {
+        d.insert_temp(one_knob_id(), *one_knob);
+        d.insert_temp(by_type_id(), *by_type);
+    });
     let view = ui.available_size();
     egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         if !*list {
@@ -39,7 +42,47 @@ pub fn show(ui: &mut Ui, ed: &mut Ed, list: &mut bool, one_knob: &mut bool) -> O
             }
         });
     });
+    *by_type = ui.data(|d| d.get_temp(by_type_id())).unwrap_or(*by_type);
     swap
+}
+
+fn by_type_id() -> egui::Id {
+    egui::Id::unique("fx-by-type")
+}
+
+/// The list of effects for a slot, in the synth's order or grouped by what they do.
+pub fn effect_menu(ui: &mut Ui, salt: impl std::hash::Hash + std::fmt::Debug, kind: &mut u8, width: f32) {
+    let name = EFFECTS.get(*kind as usize).map_or("?", |e| e.name);
+    let mut by_type: bool = ui.data(|d| d.get_temp(by_type_id())).unwrap_or(false);
+    egui::ComboBox::from_id_salt(salt)
+        .width(width)
+        .height(520.0)
+        .truncate()
+        // The list has to stay open while it is reordered.
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .selected_text(name)
+        .show_ui(ui, |ui| {
+            if ui.checkbox(&mut by_type, "Group by type").changed() {
+                ui.data_mut(|d| d.insert_temp(by_type_id(), by_type));
+            }
+            ui.separator();
+            let mut entry = |ui: &mut Ui, i: u8| {
+                if ui.selectable_value(kind, i, EFFECTS[i as usize].name).clicked() {
+                    ui.close();
+                }
+            };
+            if by_type {
+                entry(ui, 0);
+                for (title, effects) in TYPES {
+                    ui.label(RichText::new(title).small().weak());
+                    effects.iter().for_each(|&i| entry(ui, i));
+                }
+            } else {
+                (0..EFFECTS.len() as u8).for_each(|i| entry(ui, i));
+            }
+        })
+        .response
+        .help(crate::help::effect(name));
 }
 
 fn one_knob_id() -> egui::Id {
@@ -68,15 +111,7 @@ fn slot(ui: &mut Ui, ed: &mut Ed, n: usize) {
         ui.set_min_height(318.0);
         let mut kind = ed.get(type_offset);
         ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt(("fx", n))
-                .width(200.0)
-                .height(520.0)
-                .selected_text(EFFECTS.get(kind as usize).map_or("?", |e| e.name))
-                .show_ui(ui, |ui| {
-                    for (i, effect) in EFFECTS.iter().enumerate() {
-                        ui.selectable_value(&mut kind, i as u8, effect.name);
-                    }
-                }).response.help(crate::help::effect(EFFECTS.get(kind as usize).map_or("", |e| e.name)));
+            effect_menu(ui, ("fx", n), &mut kind, 200.0);
             let mut level = ed.get(P::FX_GAIN + n);
             ui.label(RichText::new("Level").small().weak());
             let response = ui.add(egui::Slider::new(&mut level, 0..=150)).about(P::FX_GAIN + n);
@@ -92,14 +127,26 @@ fn slot(ui: &mut Ui, ed: &mut Ed, n: usize) {
         ui.spacing_mut().slider_width = 230.0;
         egui::Grid::new(("fx-params", n)).num_columns(2).show(ui, |ui| {
             for (i, spec) in effect.params.iter().enumerate() {
-                let param = Param::parse(spec);
+                let mut param = Param::parse(spec);
                 let offset = type_offset + 1 + i;
+                if param.by_size {
+                    param.follow_size(ed.get(offset - 1));
+                }
                 let mut value = ed.get(offset).min(param.max);
                 let before = value;
                 let about = crate::help::fx_control(param.label);
-                let name = ui.add(egui::Label::new(param.label).sense(egui::Sense::click())).help(about);
+                // A switch carries its name on the button.
+                let label = if param.switch().is_some() { "" } else { param.label };
+                let mut name = ui.add(egui::Label::new(label).sense(egui::Sense::click())).help(about);
                 let mut control = None;
-                if param.options.is_empty() {
+                if let Some(on) = param.switch() {
+                    let (rect, response) = ui.allocate_exact_size(egui::vec2(96.0, 22.0), Sense::click());
+                    if response.clicked() {
+                        value ^= 1;
+                    }
+                    fx_rack::lamp_button(ui.painter(), rect, value == on, param.label, pal().accent);
+                    name = response.help(about);
+                } else if param.options.is_empty() || param.options.len() > 4 {
                     let (low, high) = param.range(value, one_knob(ui));
                     ui.horizontal(|ui| {
                         let slider = egui::Slider::new(&mut value, low..=high).custom_formatter(|v, _| param.format(v as u8));
@@ -113,13 +160,13 @@ fn slot(ui: &mut Ui, ed: &mut Ed, n: usize) {
                         }
                     });
                 } else {
-                    egui::ComboBox::from_id_salt(("fx-option", n, i))
-                        .selected_text(param.format(value))
-                        .show_ui(ui, |ui| {
-                            for (k, name) in param.options.iter().enumerate() {
-                                ui.selectable_value(&mut value, k as u8, *name);
+                    ui.horizontal(|ui| {
+                        for (k, option) in param.options.iter().enumerate() {
+                            if ui.add(button(value as usize == k, option)).help(about).clicked() {
+                                value = k as u8;
                             }
-                        }).response.help(about);
+                        }
+                    });
                 }
                 if value != before {
                     ed.set(offset, value);

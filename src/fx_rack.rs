@@ -40,7 +40,6 @@ pub fn routing(n: u8) -> Routing {
 enum Control {
     Knob,
     Fader,
-    Digits,
 }
 
 struct Face {
@@ -58,7 +57,6 @@ impl Face {
         match self.control {
             Control::Knob => egui::vec2(72.0, 80.0),
             Control::Fader => egui::vec2(72.0, 132.0),
-            Control::Digits => egui::vec2(108.0, 52.0),
         }
     }
 }
@@ -116,7 +114,7 @@ fn face(kind: u8) -> Face {
         // TC DeepVerb
         22 => Face { body: rgb(88, 104, 138), knob: rgb(65, 70, 85), accent: rgb(195, 220, 255), ..rack(None) },
         // Vintage room
-        28 => Face { body: rgb(30, 34, 68), ink: white, knob: silver, accent: rgb(255, 70, 60), screen: None, control: Control::Digits },
+        28 => Face { body: rgb(30, 34, 68), ink: white, knob: silver, accent: rgb(255, 70, 60), screen: None, control: Control::Knob },
         // Dual pitch
         29 => Face { accent: rgb(225, 225, 225), ..rack(None) },
         // Midas EQ
@@ -568,16 +566,8 @@ fn unit(
                 swap = Some((slot, other));
             }
         }
-        egui::ComboBox::from_id_salt(("fx", slot))
-            .width((rect.width() - 220.0).clamp(80.0, 140.0))
-            .height(520.0)
-            .truncate()
-            .selected_text(EFFECTS.get(kind as usize).map_or("?", |e| e.name))
-            .show_ui(ui, |ui| {
-                for (i, effect) in EFFECTS.iter().enumerate() {
-                    ui.selectable_value(&mut kind, i as u8, effect.name);
-                }
-            }).response.help(crate::help::effect(EFFECTS.get(kind as usize).map_or("", |e| e.name)));
+        let width = (rect.width() - 220.0).clamp(80.0, 140.0);
+        fx_page::effect_menu(ui, ("fx", slot), &mut kind, width);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let mut level = ed.get(P::FX_GAIN + slot);
             let response = ui.add(egui::DragValue::new(&mut level).range(0..=150)).about(P::FX_GAIN + slot);
@@ -615,6 +605,14 @@ fn unit(
     swap
 }
 
+/// A button that shows whether it is on by its lamp.
+pub fn lamp_button(painter: &egui::Painter, button: Rect, on: bool, name: &str, accent: Color32) {
+    painter.rect(button, 4.0, Color32::from_gray(30), Stroke::new(1.0, Color32::from_gray(110)), StrokeKind::Inside);
+    let lamp = if on { accent } else { Color32::from_gray(70) };
+    painter.circle_filled(button.left_center() + egui::vec2(9.0, 0.0), 4.0, lamp);
+    painter.text(button.center() + egui::vec2(6.0, 0.0), Align2::CENTER_CENTER, name, FontId::proportional(11.0), Color32::WHITE);
+}
+
 /// Dragging up or down changes a value; Shift for fine steps.
 fn drag(ui: &mut Ui, rect: Rect, offset: usize, value: u8, max: u8) -> (u8, bool, egui::Response) {
     let id = ui.scope_id().with(("fx-drag", offset));
@@ -635,13 +633,20 @@ fn drag(ui: &mut Ui, rect: Rect, offset: usize, value: u8, max: u8) -> (u8, bool
 }
 
 fn control(ui: &mut Ui, ed: &mut Ed, cell: Rect, face: &Face, spec: &'static str, offset: usize) {
-    let param = Param::parse(spec);
+    let mut param = Param::parse(spec);
+    if param.by_size {
+        param.follow_size(ed.get(offset - 1));
+    }
     let before = ed.get(offset).min(param.max);
     let mut value = before;
     let small = FontId::proportional(11.0);
-    let digits = face.control == Control::Digits && param.options.is_empty();
-    let label_y = if digits { cell.bottom() - 8.0 } else { cell.top() + 8.0 };
-    ui.painter().text(Pos2::new(cell.center().x, label_y), Align2::CENTER_CENTER, param.label, small.clone(), face.ink);
+    // A switch carries its name on the button.
+    if param.switch().is_none() {
+        let at = Pos2::new(cell.center().x, cell.top() + 8.0);
+        ui.painter().text(at, Align2::CENTER_CENTER, param.label, small.clone(), face.ink);
+    }
+    // Numbers, and lists too long for buttons, go on a knob or fader.
+    let dial = param.options.is_empty() || param.options.len() > 4;
 
     // The button sits in the strip under the control.
     let one_knob = fx_page::one_knob(ui);
@@ -664,9 +669,9 @@ fn control(ui: &mut Ui, ed: &mut Ed, cell: Rect, face: &Face, spec: &'static str
     let (low, high) = param.range(value, one_knob);
     let span = (high - low).max(1) as f32;
 
-    match param.options.len() {
+    match (param.switch(), dial) {
         // A switch with a lamp.
-        2 => {
+        (Some(on), _) => {
             let button = Rect::from_center_size(cell.center(), egui::vec2(cell.width() - 10.0, 26.0));
             let id = ui.scope_id().with(("fx-switch", offset));
             let response = ui.interact(button, id, Sense::click());
@@ -674,14 +679,10 @@ fn control(ui: &mut Ui, ed: &mut Ed, cell: Rect, face: &Face, spec: &'static str
             if response.clicked() {
                 value ^= 1;
             }
-            let painter = ui.painter();
-            painter.rect(button, 4.0, Color32::from_gray(30), Stroke::new(1.0, Color32::from_gray(110)), StrokeKind::Inside);
-            let lamp = if value == 1 { face.accent } else { Color32::from_gray(70) };
-            painter.circle_filled(button.left_center() + egui::vec2(9.0, 0.0), 4.0, lamp);
-            painter.text(button.center() + egui::vec2(6.0, 0.0), Align2::CENTER_CENTER, param.format(value), small, Color32::WHITE);
+            lamp_button(ui.painter(), button, value == on, param.label, face.accent);
         }
         // A row of buttons, one under the other.
-        3 | 4 => {
+        (None, false) => {
             let height = 14.0_f32.min((cell.height() - 18.0) / param.options.len() as f32);
             for (k, name) in param.options.iter().enumerate() {
                 let button = Rect::from_min_size(
@@ -701,7 +702,7 @@ fn control(ui: &mut Ui, ed: &mut Ed, cell: Rect, face: &Face, spec: &'static str
                 painter.text(button.center(), Align2::CENTER_CENTER, *name, FontId::proportional(10.5), text);
             }
         }
-        0 => match face.control {
+        (None, true) => match face.control {
             Control::Knob => {
                 let (new, hot, response) = drag(ui, cell, offset, value - low, high - low);
                 over |= response;
@@ -741,33 +742,7 @@ fn control(ui: &mut Ui, ed: &mut Ed, cell: Rect, face: &Face, spec: &'static str
                 painter.hline(cap.x_range(), y, Stroke::new(1.0, Color32::from_gray(40)));
                 painter.text(Pos2::new(cell.center().x, cell.bottom() - 9.0), Align2::CENTER_CENTER, param.format(value), FontId::monospace(11.0), face.accent);
             }
-            Control::Digits => {
-                let (new, hot, response) = drag(ui, cell, offset, value - low, high - low);
-                over |= response;
-                value = low + new;
-                let painter = ui.painter();
-                let window = Rect::from_min_size(cell.min + egui::vec2(6.0, 6.0), egui::vec2(cell.width() - 12.0, 28.0));
-                let edge = if hot { face.accent } else { Color32::from_gray(90) };
-                painter.rect(window, 2.0, Color32::from_rgb(20, 4, 4), Stroke::new(1.0, edge), StrokeKind::Inside);
-                painter.text(window.center(), Align2::CENTER_CENTER, param.format(value), FontId::monospace(15.0), face.accent);
-            }
         },
-        // A longer list.
-        _ => {
-            let area = Rect::from_center_size(cell.center(), egui::vec2(cell.width() - 6.0, 22.0));
-            let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("fx-list", offset)).max_rect(area));
-            let list = egui::ComboBox::from_id_salt(("fx-option", offset))
-                .width(area.width())
-                .height(420.0)
-                .truncate()
-                .selected_text(param.format(value))
-                .show_ui(&mut child, |ui| {
-                    for (k, name) in param.options.iter().enumerate() {
-                        ui.selectable_value(&mut value, k as u8, *name);
-                    }
-                });
-            over |= list.response;
-        }
     }
     if value != before {
         ed.set(offset, value);
@@ -782,21 +757,17 @@ fn control(ui: &mut Ui, ed: &mut Ed, cell: Rect, face: &Face, spec: &'static str
     }
     let range = (low, high, param.max);
     let painter = ui.painter();
-    match (param.options.len(), face.control) {
-        (0, Control::Knob) => {
+    match (dial, face.control) {
+        (true, Control::Knob) => {
             modulate::around(painter, Pos2::new(cell.center().x, cell.top() + 40.0), 21.0, value, range, &routes);
         }
-        (0, Control::Fader) => {
+        (true, Control::Fader) => {
             let track = Rect::from_min_max(
                 Pos2::new(cell.center().x - 2.0, cell.top() + 22.0),
                 Pos2::new(cell.center().x + 2.0, cell.bottom() - 22.0),
             );
             modulate::border(painter, cell.shrink(1.0), &routes);
             modulate::upright(painter, track, 17.0, value, range, &routes);
-        }
-        (0, Control::Digits) => {
-            let window = Rect::from_min_size(cell.min + egui::vec2(6.0, 6.0), egui::vec2(cell.width() - 12.0, 28.0));
-            modulate::border(painter, window.expand(2.0), &routes);
         }
         _ => modulate::border(painter, cell.shrink(2.0), &routes),
     }

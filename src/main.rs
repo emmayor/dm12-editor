@@ -8,6 +8,8 @@ mod fx_page;
 mod fonts;
 mod fx_rack;
 mod help;
+mod help_figures;
+mod help_page;
 mod library;
 mod manager;
 mod midi;
@@ -51,9 +53,10 @@ enum Page {
     Manager,
     Play,
     Settings,
+    Help,
 }
 
-const PAGES: [(Page, &str); 10] = [
+const PAGES: [(Page, &str); 11] = [
     (Page::Browser, "Browser"),
     (Page::Synth, "Synth"),
     (Page::Modulation, "Modulation"),
@@ -64,6 +67,7 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Manager, "Manager"),
     (Page::Play, "Play"),
     (Page::Settings, "Settings"),
+    (Page::Help, "Help"),
 ];
 
 /// Something destructive, held until the user confirms it.
@@ -106,6 +110,8 @@ struct App {
     name_field: String,
     pattern: Option<Pattern>,
     pattern_slot: u8,
+    /// The topic open on the Help page.
+    help_topic: usize,
     globals: Option<Globals>,
     voices: u16,
     /// Name we expect the synth to report after selecting a preset.
@@ -161,6 +167,7 @@ impl App {
             name_field: String::new(),
             pattern: None,
             pattern_slot: 0,
+            help_topic: 0,
             globals: None,
             voices: 0,
             expected: None,
@@ -397,18 +404,21 @@ impl App {
         let mut swap = None;
         let stored_vca = self.globals.as_ref().and_then(|g| g.0.get(47).copied());
         let mut vca_mode = stored_vca;
-        let fx_views = (self.prefs.fx_list, self.prefs.fx_one_knob);
+        let fx_views = (self.prefs.fx_list, self.prefs.fx_one_knob, self.prefs.fx_by_type);
         ui.add_enabled_ui(ready, |ui| {
             let mut ed = Ed { p: edit, changes: &mut changes };
             match self.page {
                 Page::Synth => synth_page::show(ui, &mut ed, &mut vca_mode),
                 Page::Modulation => mod_page::show(ui, &mut ed, self.selected),
-                Page::Effects => swap = fx_page::show(ui, &mut ed, &mut self.prefs.fx_list, &mut self.prefs.fx_one_knob),
+                Page::Effects => {
+                    let prefs = &mut self.prefs;
+                    swap = fx_page::show(ui, &mut ed, &mut prefs.fx_list, &mut prefs.fx_one_knob, &mut prefs.fx_by_type);
+                }
                 Page::Sequencer => seq_page::sequencer(ui, &mut ed),
                 Page::Arpeggiator => {
                     action = seq_page::arpeggiator(ui, &mut ed, self.pattern.as_mut(), &mut self.pattern_slot);
                 }
-                Page::Browser | Page::Manager | Page::Play | Page::Settings | Page::Chords => {}
+                Page::Browser | Page::Manager | Page::Play | Page::Settings | Page::Chords | Page::Help => {}
             }
         });
         self.apply_changes(changes);
@@ -417,7 +427,7 @@ impl App {
             fx_rack::swap_slots(&mut program, a, b);
             self.audition(program);
         }
-        if (self.prefs.fx_list, self.prefs.fx_one_knob) != fx_views {
+        if (self.prefs.fx_list, self.prefs.fx_one_knob, self.prefs.fx_by_type) != fx_views {
             self.save_prefs();
         }
         if let Some(mode) = vca_mode.filter(|_| vca_mode != stored_vca) {
@@ -651,9 +661,37 @@ impl App {
                 .help("Reading the presets from the synth.");
             }
             let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-            ui.allocate_exact_size(size, Sense::hover()).0
+            let mut rect = ui.allocate_exact_size(size, Sense::hover()).0;
+            let icon = egui::Rect::from_min_max(egui::pos2(rect.right() - 26.0, rect.top()), rect.max);
+            rect.max.x = icon.left() - 10.0;
+            self.keyboard_toggle(ui, icon);
+            rect
         })
         .inner
+    }
+
+    /// A small keyboard that shows or hides the one along the bottom.
+    fn keyboard_toggle(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
+        let response = ui.interact(rect, egui::Id::unique("keyboard-toggle"), Sense::click());
+        let response = response.help("Show or hide the keyboard at the bottom.");
+        let ink = match (response.hovered(), self.prefs.hide_keyboard) {
+            (true, _) => pal().text,
+            (false, false) => pal().accent,
+            (false, true) => pal().weak,
+        };
+        let body = egui::Rect::from_center_size(rect.center(), egui::vec2(22.0, 14.0));
+        let painter = ui.painter();
+        painter.rect_stroke(body, 2.0, egui::Stroke::new(1.3, ink), egui::StrokeKind::Inside);
+        for i in 1..4 {
+            let x = body.left() + body.width() * i as f32 / 4.0;
+            painter.line_segment([egui::pos2(x, body.top()), egui::pos2(x, body.bottom())], egui::Stroke::new(1.0, ink));
+            let black = egui::Rect::from_min_max(egui::pos2(x - 1.8, body.top()), egui::pos2(x + 1.8, body.center().y + 1.0));
+            painter.rect_filled(black, 0.0, ink);
+        }
+        if response.clicked() {
+            self.prefs.hide_keyboard = !self.prefs.hide_keyboard;
+            self.save_prefs();
+        }
     }
 
     /// The status message on the left, and help for the hovered control on the right.
@@ -699,9 +737,12 @@ impl eframe::App for App {
 
         egui::Panel::top("nav").show(ui, |ui| self.nav_bar(ui));
         let status = egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui)).inner;
-        egui::Panel::bottom("piano").show(ui, |ui| self.piano_bar(ui));
+        if !self.prefs.hide_keyboard {
+            egui::Panel::bottom("piano").show(ui, |ui| self.piano_bar(ui));
+        }
         match self.page {
             Page::Browser => self.browser(ui),
+            Page::Help => help_page::show(ui, &mut self.help_topic),
             Page::Manager => {
                 egui::CentralPanel::default().show(ui, |ui| self.manager_page(ui));
             }

@@ -4,7 +4,7 @@
 
 <h1 align="center">DM12 Editor</h1>
 
-Version **0.1.0-alpha.2**
+Version **0.1.0-alpha.3**
 
 An unofficial editor and preset browser for the Behringer DeepMind 12, written in Rust + egui and
 GPU rendered through wgpu. It is not made or endorsed by Behringer.
@@ -25,7 +25,7 @@ GPU rendered through wgpu. It is not made or endorsed by Behringer.
 
 ## Installing
 
-Downloads are on the [releases page](https://github.com/emmayor/dm12-editor/releases). 0.1.0-alpha.2
+Downloads are on the [releases page](https://github.com/emmayor/dm12-editor/releases). 0.1.0-alpha.3
 has a Windows installer only; the latest Mac and Linux packages are in 0.1.0-alpha.1.
 
 ### Windows
@@ -117,6 +117,9 @@ advertise may be listed here.
 - **Local preset banks** on the computer, and an automatic copy of any preset this program overwrites.
 - **Themes and fonts:** Black, White or Classic, and a font each for titles, interface and readouts.
 - **Help on every control**, shown in the status bar.
+- **Built-in guide.** A Help page explains the app, the synth's hardware and menus, its sound
+  engine and all 35 effects, with diagrams, examples and reference tables. It works without the
+  synth connected.
 
 ## Features shared with the Behringer app
 
@@ -141,6 +144,7 @@ advertise may be listed here.
 | Manager | Copy presets between synth banks and local banks, import and export `.syx` |
 | Play | Play the synth from other MIDI controllers, and monitor an audio input |
 | Settings | Channels, routing, keyboard, pedals, poly chain, VCA mode |
+| Help | A guide to the app and the synth |
 
 The bar above every page shows the current preset: rename it, set its category, favorite it,
 **Save** it to its slot, **Save To** any other bank and slot, **Revert** it, or **Reset** to a default program. The arrows step to the previous or next preset **By bank** (the default, as on the synth) or **By category**; the box beside those buttons shows the current preset's bank or category; picking another loads its first preset. The browser's filters do not affect them.
@@ -180,7 +184,8 @@ With an LFO's Arp sync on, its Rate fader steps through note lengths (4 bars to 
 - **Effects:** *Signal chain* draws the four slots in signal order as faceplates; drag knobs and
   faders up or down, and swap two effects by dragging one by its
   six-dot handle onto the other, or with the arrows, which point to its neighbors on screen
-  (level and modulation routings move with the effect). The moved faceplates slide into place. *Parameter list* shows the same settings as plain sliders.
+  (level and modulation routings move with the effect). The moved faceplates slide into place. *Parameter list* shows the same settings as sliders and buttons. Tick
+  **Group by type** at the top of an effect menu to list the effects by what they do.
 - **Sequencer and arpeggiator:** click or drag the **]** in the step ruler to set where the pattern
   ends.
 
@@ -188,7 +193,8 @@ With an LFO's Arp sync on, its Rate fader steps through note lengths (4 bars to 
 
 The strip along the bottom plays the synth with the mouse, with pitch and mod wheels. A window wide enough, such as a
 maximized one, shows every note; in a smaller one the arrows move it by an octave. Keys light up orange for your own playing and controllers, blue for notes the synth
-sends, and green for chord notes. To see the arpeggiator there, turn on **ARP-TO-MIDI** in the synth's arpeggiator menu.
+sends, and green for chord notes. The keyboard icon at the right of the status bar hides or
+shows it. To see the arpeggiator there, turn on **ARP-TO-MIDI** in the synth's arpeggiator menu.
 
 ## Chords
 

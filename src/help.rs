@@ -47,6 +47,7 @@ pub fn page(name: &str) -> &'static str {
         "Manager" => "Copy presets and banks between the synth and this computer.",
         "Play" => "Play the synth from other controllers and hear it through an audio input.",
         "Settings" => "The app's colors and fonts, and the synth's connections, keyboard and pedals.",
+        "Help" => "How the app and the synth work.",
         _ => "",
     }
 }

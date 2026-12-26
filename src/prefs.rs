@@ -27,6 +27,10 @@ pub struct Prefs {
     pub fx_list: bool,
     /// Note lengths and times share one knob, as on the synth, with no SYNC buttons.
     pub fx_one_knob: bool,
+    /// The effect menus are grouped by type instead of in the synth's order.
+    pub fx_by_type: bool,
+    /// The keyboard along the bottom is put away.
+    pub hide_keyboard: bool,
 }
 
 impl Default for Prefs {
@@ -45,6 +49,8 @@ impl Default for Prefs {
             fonts: Default::default(),
             fx_list: false,
             fx_one_knob: false,
+            fx_by_type: false,
+            hide_keyboard: false,
         }
     }
 }
