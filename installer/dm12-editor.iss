@@ -41,5 +41,13 @@ Name: "{autodesktop}\DM12 Editor"; Filename: "{app}\DM12 Editor.exe"; Tasks: des
 
 [Run]
 Filename: "{app}\DM12 Editor.exe"; Description: "{cm:LaunchProgram,DM12 Editor}"; Flags: nowait postinstall skipifsilent
+; An update started from the app runs silently and opens the new version when done.
+Filename: "{app}\DM12 Editor.exe"; Flags: nowait; Check: FromTheApp
 
 ; Nothing removes %APPDATA%\DM12 Editor: presets, banks and settings outlive the program.
+
+[Code]
+function FromTheApp: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
+end;

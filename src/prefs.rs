@@ -31,6 +31,8 @@ pub struct Prefs {
     pub fx_by_type: bool,
     /// The keyboard along the bottom is put away.
     pub hide_keyboard: bool,
+    /// Look for a newer release on GitHub when the app starts.
+    pub check_updates: bool,
 }
 
 impl Default for Prefs {
@@ -51,6 +53,7 @@ impl Default for Prefs {
             fx_one_knob: false,
             fx_by_type: false,
             hide_keyboard: false,
+            check_updates: true,
         }
     }
 }

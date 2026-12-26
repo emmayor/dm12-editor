@@ -95,6 +95,7 @@ impl App {
         const GAP: f32 = 8.0;
         const HEIGHTS: [f32; 3] = [96.0, 250.0, 214.0];
         const APPEARANCE: f32 = 190.0;
+        const UPDATES: f32 = 110.0;
         const PORT_ROW: [f32; 3] = [320.0, 320.0, 320.0];
         const LOWER_ROW: [f32; 4] = [260.0, 260.0, 180.0, 200.0];
         let view = ui.available_size();
@@ -103,6 +104,9 @@ impl App {
             centered(ui, view, |ui| {
                 let width = available.clamp(row_min(GAP, &LOWER_ROW).max(row_min(GAP, &PORT_ROW)), 1120.0);
                 self.appearance(ui, width, APPEARANCE);
+                ui.add_space(GAP);
+                let (area, _) = ui.allocate_exact_size(egui::vec2(width, UPDATES), Sense::hover());
+                self.update_card(ui, area);
                 ui.add_space(GAP);
                 heading(ui, "SYNTH");
                 let height = HEIGHTS.iter().sum::<f32>() + GAP * 2.0;

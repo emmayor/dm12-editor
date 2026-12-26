@@ -25,6 +25,7 @@ mod seq_page;
 mod settings;
 mod synth_page;
 mod theme;
+mod update;
 mod widgets;
 
 use eframe::egui::{self, Color32, FontId, RichText, Sense};
@@ -123,6 +124,7 @@ struct App {
     prefs: prefs::Prefs,
     play: play::State,
     piano: piano::State,
+    update: update::State,
     chords: chords::State,
 
     port: Option<String>,
@@ -146,6 +148,7 @@ impl App {
             prefs,
             play: play::State::new(),
             piano: Default::default(),
+            update: Default::default(),
             chords: Default::default(),
             library: Library::load(),
             midi: midi::spawn(move || ctx.request_repaint()),
@@ -182,6 +185,9 @@ impl App {
         app.send_controller_channel();
         app.midi.send(Command::SetControllers(app.prefs.controllers.clone()));
         app.restart_monitor();
+        if app.prefs.check_updates {
+            app.check_for_updates(&cc.egui_ctx);
+        }
         app
     }
 
@@ -503,6 +509,13 @@ impl App {
                 ui.painter().circle_filled(rect.center(), 5.0, dot);
                 ui.add_space(12.0);
                 voice_leds(ui, self.voices);
+                if let Some(version) = self.update.available() {
+                    let text = RichText::new(format!("Update {version}")).color(pal().accent);
+                    ui.add_space(12.0);
+                    if ui.button(text).help("A newer version is out. Get it in Settings.").clicked() {
+                        self.page = Page::Settings;
+                    }
+                }
             let width = ui.min_rect().width();
             ui.data_mut(|d| d.insert_temp(width_id, width));
         });
@@ -730,6 +743,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.handle_events();
         self.watch_monitor(ui.ctx());
+        self.poll_update(ui.ctx());
         // Presets written one by one are saved once the replies have settled.
         if self.unsaved_library && self.scanning.is_none() {
             self.save_library();

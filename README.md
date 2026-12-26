@@ -51,6 +51,14 @@ away), or run `./dm12-editor` from there.
 
 Then run **DM12 Editor** with the synth on and connected over USB.
 
+### Updates
+
+Versions after 0.1.0-alpha.3 look for a newer release on GitHub when they start, and say so at the
+top of the window. **Settings → Updates** checks on demand and turns the check at start off. An
+installed Windows copy can **Download and install**: the download is checked against the hash GitHub
+lists, then the app closes, updates and opens again. On macOS and Linux, **Release page** opens the
+download. The check requests only the public list of releases.
+
 ## Where your data is
 
 Everything is kept in one folder:
