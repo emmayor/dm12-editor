@@ -992,7 +992,7 @@ dependencies = [
 
 [[package]]
 name = "dm12-browser"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "cpal",
  "eframe",
