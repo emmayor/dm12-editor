@@ -26,7 +26,8 @@ GPU rendered through wgpu. It is not made or endorsed by Behringer.
 ## Installing
 
 Downloads are on the [releases page](https://github.com/emmayor/dm12-editor/releases). 0.1.0-alpha.3
-has a Windows installer only; the latest Mac and Linux packages are in 0.1.0-alpha.1.
+has a Windows installer only; the latest Mac package is in 0.1.0-alpha.2 and the latest Linux one in
+0.1.0-alpha.1.
 
 ### Windows
 
